@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no"/>
+<title>AR Football Field</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#060b0f;font-family:'Segoe UI',system-ui,sans-serif;color:#e2e8f0;overflow:hidden}
+  button{font-family:inherit}
+  #app{height:100vh;display:flex;flex-direction:column;overflow:hidden;position:relative}
+  #bg-glow{position:fixed;inset:0;z-index:0;pointer-events:none;background:radial-gradient(ellipse 100% 40% at 50% 0%,rgba(34,197,94,0.05) 0%,transparent 60%)}
+
+  /* ── INTRO ── */
+  #intro{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,0.96);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:24px}
+  #intro h1{font-size:clamp(1.3rem,5vw,2rem);font-weight:900;text-align:center;line-height:1.2;background:linear-gradient(135deg,#fff,#86efac);-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:0}
+  #intro p{color:#64748b;text-align:center;max-width:300px;font-size:12px;line-height:1.7}
+  #intro .formations-hint{color:#334155;font-size:12px}
+  #intro .formations-hint span{color:#22c55e;font-weight:700}
+  #btn-enter{margin-top:6px;padding:13px 40px;border-radius:50px;border:none;cursor:pointer;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font-size:14px;font-weight:700;box-shadow:0 0 32px rgba(34,197,94,0.4)}
+  #intro .group-label{color:#1e293b;font-size:10px}
+
+  /* ── HEADER ── */
+  #header{position:relative;z-index:10;padding:8px 14px 6px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.05);background:rgba(6,11,15,0.92);backdrop-filter:blur(12px);flex-shrink:0}
+  #header.hidden{display:none}
+  .hdr-sub{font-size:8px;letter-spacing:4px;color:#22c55e;text-transform:uppercase;font-weight:700}
+  .hdr-title{font-size:14px;font-weight:800}
+  .hdr-title span{color:#22c55e}
+  #tab-btns{display:flex;gap:5px}
+  .tab-btn{padding:5px 10px;border-radius:20px;border:1px solid;font-size:9px;font-weight:700;cursor:pointer;text-transform:uppercase;letter-spacing:0.4px;transition:all 0.2s;white-space:nowrap;background:transparent;color:#475569;border-color:rgba(255,255,255,0.08)}
+  .tab-btn.active{border-color:#22c55e;background:rgba(34,197,94,0.15);color:#22c55e}
+
+  /* ── CONTENT WRAPPER ── */
+  #content{flex:1;position:relative;z-index:1;overflow:hidden;display:flex;flex-direction:column}
+  .view{flex:1;display:flex;flex-direction:column;overflow:hidden;transition:transform 0.28s ease,opacity 0.28s ease}
+  .view.hidden{display:none}
+
+  /* ── PITCH VIEW ── */
+  #pitch-hint{text-align:center;padding:4px 0 0;font-size:9px;color:#334155;letter-spacing:2px;flex-shrink:0}
+  #formation-btns{display:flex;gap:5px;padding:5px 12px 3px;flex-shrink:0;justify-content:center}
+  .form-btn{padding:4px 13px;border-radius:20px;border:1px solid;font-size:10px;font-weight:800;cursor:pointer;transition:all 0.2s;background:rgba(255,255,255,0.03);color:#475569;border-color:rgba(255,255,255,0.1)}
+  .form-btn.active{border-color:#22c55e;background:rgba(34,197,94,0.15);color:#22c55e}
+  #form-desc{text-align:center;padding:0 14px 2px;font-size:9px;color:#334155;flex-shrink:0;line-height:1.5}
+  #canvas-wrap{position:relative;width:100%;flex-shrink:0}
+  #pitch-canvas{display:block;width:100%;touch-action:none;cursor:grab}
+  #btn-fullscreen{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.5);color:#fff;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);z-index:30}
+  #btn-zoom-reset{position:absolute;top:8px;right:44px;height:28px;padding:0 8px;border-radius:8px;border:1px solid rgba(255,255,255,0.15);background:rgba(0,0,0,0.5);color:#94a3b8;font-size:10px;cursor:pointer;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px);z-index:30;font-weight:700;gap:3px}
+  #player-dots{position:absolute;inset:0;pointer-events:none;z-index:10}
+  .player-dot{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;pointer-events:all;cursor:pointer;transition:border-color 0.2s,box-shadow 0.2s;line-height:1;text-align:center;user-select:none;letter-spacing:-0.3px}
+  #player-info{margin:6px 12px 4px;padding:10px 13px;border-radius:13px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.04);flex-shrink:0;transition:background 0.2s,border-color 0.2s}
+  #player-info.has-player{background:rgba(255,255,255,0.05);border-color:rgba(255,255,255,0.1)}
+  #player-empty{display:flex;align-items:center;justify-content:center;height:44px;color:#334155;font-size:11px}
+  #player-detail{display:none}
+  #player-detail .pd-row{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  #pd-badge{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;font-weight:900;flex-shrink:0}
+  #pd-name{font-weight:800;font-size:13px}
+  #pd-zone{font-size:9px;color:#64748b}
+  #pd-context{padding:3px 8px;border-radius:20px;font-size:8px;font-weight:800;letter-spacing:0.8px;flex-shrink:0}
+  #pd-role{font-size:11px;color:#94a3b8;margin-bottom:5px;line-height:1.5}
+  #pd-move{font-size:11px;color:#cbd5e1;padding:6px 10px;background:rgba(255,255,255,0.04);border-radius:7px;line-height:1.5}
+  #pd-move-label{font-weight:700}
+  #legend{padding:0 12px 8px;display:flex;gap:8px;flex-wrap:wrap;flex-shrink:0}
+  .legend-item{display:flex;align-items:center;gap:4px;font-size:9px;color:#475569}
+  .legend-dot{width:7px;height:7px;border-radius:50%}
+
+  /* ── INFO VIEW ── */
+  #info-sec-btns{display:flex;gap:5px;padding:8px 10px 4px;overflow-x:auto;flex-shrink:0;scrollbar-width:none}
+  #info-sec-btns::-webkit-scrollbar{display:none}
+  .info-sec-btn{padding:4px 9px;border-radius:20px;border:1px solid;font-size:8px;font-weight:700;cursor:pointer;white-space:nowrap;transition:all 0.2s;flex-shrink:0;background:rgba(255,255,255,0.03);color:#475569;border-color:rgba(255,255,255,0.08)}
+  .info-sec-btn.active{border-color:#22c55e;background:rgba(34,197,94,0.15);color:#22c55e}
+  #info-content-wrap{flex:1;overflow:hidden;position:relative}
+  #info-content{position:absolute;inset:0;overflow-y:auto;padding:4px 12px 16px;transition:transform 0.26s ease,opacity 0.26s ease}
+  #info-content h2{font-size:12px;font-weight:800;margin-bottom:7px;color:#f1f5f9;padding-top:2px}
+  .accordion{margin-bottom:5px;border-radius:11px;overflow:hidden;border:1px solid rgba(255,255,255,0.06);transition:border-color 0.25s}
+  .accordion.open{border-color:rgba(255,255,255,0.2)}
+  .accordion-btn{width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;background:rgba(255,255,255,0.02);border:none;cursor:pointer;text-align:left;transition:background 0.25s}
+  .accordion.open .accordion-btn{background:rgba(255,255,255,0.05)}
+  .accordion-icon{font-size:17px;flex-shrink:0}
+  .accordion-name{flex:1;font-weight:700;font-size:12px;color:#e2e8f0}
+  .accordion.open .accordion-name{color:var(--acc-color)}
+  .accordion-arrow{font-size:13px;color:#475569;transition:transform 0.25s;display:inline-block}
+  .accordion.open .accordion-arrow{transform:rotate(180deg);color:var(--acc-color)}
+  .accordion-body{max-height:0;overflow:hidden;transition:max-height 0.32s cubic-bezier(0.4,0,0.2,1)}
+  .accordion.open .accordion-body{max-height:180px}
+  .accordion-desc{padding:0 12px 11px 39px;font-size:11px;color:#94a3b8;line-height:1.65}
+
+  /* ── QUIZ VIEW ── */
+  #quiz-view{padding:12px 14px 10px}
+  #quiz-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-shrink:0}
+  #quiz-counter{font-size:10px;color:#64748b}
+  #quiz-score{font-size:10px;color:#22c55e;font-weight:700}
+  #quiz-progress-wrap{height:3px;background:rgba(255,255,255,0.05);border-radius:2px;margin-bottom:11px;overflow:hidden;flex-shrink:0}
+  #quiz-progress-bar{height:100%;border-radius:2px;background:linear-gradient(90deg,#16a34a,#22c55e);transition:width 0.4s}
+  #quiz-question{padding:12px;border-radius:13px;background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.07);margin-bottom:10px;flex-shrink:0;font-size:13px;font-weight:700;line-height:1.55}
+  #quiz-opts{display:flex;flex-direction:column;gap:7px;overflow-y:auto;flex:1}
+  .quiz-opt{padding:11px 13px;border-radius:10px;text-align:left;font-size:12px;font-weight:600;cursor:pointer;transition:all 0.25s;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;border:1px solid rgba(255,255,255,0.07);background:rgba(255,255,255,0.03);color:#e2e8f0}
+  .quiz-opt.correct{background:rgba(34,197,94,0.14);border-color:#22c55e;color:#22c55e}
+  .quiz-opt.wrong{background:rgba(239,68,68,0.14);border-color:#ef4444;color:#ef4444}
+  #quiz-done{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;display:none}
+  #quiz-done-emoji{font-size:48px}
+  #quiz-done-score{font-size:26px;font-weight:900}
+  #quiz-done-msg{font-size:12px;color:#94a3b8;text-align:center;max-width:260px;line-height:1.6}
+  #quiz-done-badge{padding:6px 16px;border-radius:20px;font-size:10px;font-weight:800}
+  #btn-retake{padding:10px 28px;border-radius:50px;border:none;cursor:pointer;background:linear-gradient(135deg,#16a34a,#15803d);color:#fff;font-size:13px;font-weight:700}
+  #kahoot-link{color:#22c55e;font-size:11px;text-decoration:underline}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bg-glow"></div>
+
+  <!-- INTRO -->
+  <div id="intro">
+    <div style="font-size:52px">⚽</div>
+    <div style="font-size:9px;letter-spacing:5px;color:#22c55e;text-transform:uppercase;font-weight:700">University of Ilorin · EDT 202</div>
+    <h1>AR Football Field</h1>
+    <p>Drag the pitch to rotate in 3D.<br/>Pinch or scroll to zoom in/out.<br/>Tap any player to see their role and movement.<br/>Switch formations to watch players move to new positions.</p>
+    <div class="formations-hint">Formations: <span>4-1-2-3 · 4-4-2 · 4-3-3</span></div>
+    <button id="btn-enter">ENTER SIMULATION</button>
+    <div class="group-label">Group 1 · PHE for JSS 2 Students</div>
+  </div>
+
+  <!-- HEADER -->
+  <div id="header">
+    <div>
+      <div class="hdr-sub">EDT 202 · Unilorin</div>
+      <div class="hdr-title">AR Football Field <span>⚽</span></div>
+    </div>
+    <div id="tab-btns">
+      <button class="tab-btn active" data-tab="0">⚽ Field</button>
+      <button class="tab-btn" data-tab="1">📋 Info</button>
+      <button class="tab-btn" data-tab="2">📝 Quiz</button>
+    </div>
+  </div>
+
+  <!-- CONTENT -->
+  <div id="content">
+
+    <!-- PITCH VIEW -->
+    <div id="view-0" class="view">
+      <div id="pitch-hint">DRAG TO ROTATE · PINCH/SCROLL TO ZOOM · TAP PLAYER TO SEE ROLE</div>
+      <div id="formation-btns">
+        <button class="form-btn active" data-fk="4-1-2-3">4-1-2-3</button>
+        <button class="form-btn" data-fk="4-4-2">4-4-2</button>
+        <button class="form-btn" data-fk="4-3-3">4-3-3</button>
+      </div>
+      <div id="form-desc"></div>
+      <div id="canvas-wrap">
+        <canvas id="pitch-canvas"></canvas>
+        <div id="player-dots"></div>
+        <button id="btn-fullscreen">⤢</button>
+        <button id="btn-zoom-reset"><span>🔍</span><span id="zoom-label">100%</span></button>
+      </div>
+      <div id="player-info">
+        <div id="player-empty">Tap a player on the pitch to learn their role</div>
+        <div id="player-detail">
+          <div class="pd-row">
+            <div id="pd-badge"></div>
+            <div style="flex:1"><div id="pd-name"></div><div id="pd-zone"></div></div>
+            <div id="pd-context"></div>
+          </div>
+          <div id="pd-role"></div>
+          <div id="pd-move"><span id="pd-move-label">Movement: </span><span id="pd-move-text"></span></div>
+        </div>
+      </div>
+      <div id="legend">
+        <div class="legend-item"><div class="legend-dot" style="background:#FFD700"></div>GK</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div>Def</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6"></div>DM</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#06b6d4"></div>Mid</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#f97316"></div>Wing</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div>ST</div>
+      </div>
+    </div>
+
+    <!-- INFO VIEW -->
+    <div id="view-1" class="view hidden">
+      <div id="info-sec-btns"></div>
+      <div id="info-content-wrap">
+        <div id="info-content"></div>
+      </div>
+    </div>
+
+    <!-- QUIZ VIEW -->
+    <div id="view-2" class="view hidden">
+      <div id="quiz-top">
+        <div id="quiz-counter">Question 1 of 10</div>
+        <div id="quiz-score">Score: 0</div>
+      </div>
+      <div id="quiz-progress-wrap"><div id="quiz-progress-bar" style="width:0%"></div></div>
+      <div id="quiz-question"></div>
+      <div id="quiz-opts"></div>
+      <div id="quiz-done">
+        <div id="quiz-done-emoji"></div>
+        <div id="quiz-done-score"></div>
+        <div id="quiz-done-msg"></div>
+        <div id="quiz-done-badge"></div>
+        <button id="btn-retake">Retake Quiz</button>
+        <a id="kahoot-link" href="https://tinyurl.com/mvpxrudf" target="_blank" rel="noreferrer">Open Kahoot quiz ↗</a>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════════════════════
+const FORMATIONS = {
+  "4-1-2-3": {
+    label:"4-1-2-3",
+    desc:"Solid defensive base with DMF shield, two creative mids, and three dynamic forwards.",
+    players:[
+      { id:"GK",   label:"GK",  fullName:"Goalkeeper",            fx: 0.00, fz: 0.64, color:"#FFD700", textColor:"#000", role:"Last line of defence. Guards the goal and organises the defence.", moveX:0.00, moveZ:-0.07, moveDesc:"Steps off the line to narrow the angle when an attacker is through on goal.", context:"DEFENDING", contextColor:"#ef4444", zone:"Goal Area" },
+      { id:"RB",   label:"RB",  fullName:"Right Back",            fx: 0.36, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Wide right defender who attacks down the flank and delivers crosses.", moveX:0.00, moveZ:-0.26, moveDesc:"Overlaps up the right flank to deliver a cross into the penalty area.", context:"ATTACKING", contextColor:"#22c55e", zone:"Right Flank" },
+      { id:"RCB",  label:"RCB", fullName:"Right Centre-Back",    fx: 0.12, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Central defender on the right. Wins headers and blocks central attacks.", moveX:0.10, moveZ:-0.11, moveDesc:"Tracks a forward's run, shifting right to cut off the through ball.", context:"DEFENDING", contextColor:"#ef4444", zone:"Defensive Third" },
+      { id:"LCB",  label:"LCB", fullName:"Left Centre-Back",     fx:-0.12, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Central defender on the left. Provides cover and clears danger.", moveX:-0.10, moveZ:-0.11, moveDesc:"Shifts left to intercept a cross coming from the left wing.", context:"DEFENDING", contextColor:"#ef4444", zone:"Defensive Third" },
+      { id:"LB",   label:"LB",  fullName:"Left Back",            fx:-0.36, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Wide left defender who supports the winger going forward.", moveX:0.00, moveZ:-0.26, moveDesc:"Pushes forward to create an overload and support the Left Winger.", context:"ATTACKING", contextColor:"#22c55e", zone:"Left Flank" },
+      { id:"DMF",  label:"DMF", fullName:"Defensive Midfielder", fx: 0.00, fz: 0.10, color:"#8b5cf6", textColor:"#fff", role:"Sits in front of the defence, breaks up play and recycles possession.", moveX:-0.15, moveZ:0.13, moveDesc:"Drops into the gap left by the Right Back to provide defensive cover.", context:"DEFENDING", contextColor:"#ef4444", zone:"Central / Holding" },
+      { id:"AMF1", label:"AMF", fullName:"Attacking Mid (Left)", fx:-0.17, fz:-0.13, color:"#06b6d4", textColor:"#fff", role:"Creative left-centre playmaker who links midfield to attack.", moveX:-0.11, moveZ:-0.17, moveDesc:"Drives forward into the left channel to create a shooting opportunity.", context:"ATTACKING", contextColor:"#22c55e", zone:"Central Midfield" },
+      { id:"AMF2", label:"AMF", fullName:"Attacking Mid (Right)",fx: 0.17, fz:-0.13, color:"#06b6d4", textColor:"#fff", role:"Creative right-centre playmaker who supports the striker.", moveX:0.11, moveZ:-0.17, moveDesc:"Arrives late into the box from deep midfield to shoot.", context:"ATTACKING", contextColor:"#22c55e", zone:"Central Midfield" },
+      { id:"LW",   label:"LW",  fullName:"Left Winger",           fx:-0.32, fz:-0.26, color:"#f97316", textColor:"#fff", role:"Fast wide attacker who terrorises the right back from the left.", moveX:0.15, moveZ:-0.11, moveDesc:"Cuts inside onto right foot to shoot, freeing space for the overlapping LB.", context:"ATTACKING", contextColor:"#22c55e", zone:"Left Wing" },
+      { id:"ST",   label:"ST",  fullName:"Striker",               fx: 0.00, fz:-0.44, color:"#ef4444", textColor:"#fff", role:"Main goal scorer. Leads the line and makes runs in behind.", moveX:0.00, moveZ:-0.08, moveDesc:"Sprints in behind the last defender to receive a through ball.", context:"ATTACKING", contextColor:"#22c55e", zone:"Penalty Area" },
+      { id:"RW",   label:"RW",  fullName:"Right Winger",          fx: 0.32, fz:-0.26, color:"#f97316", textColor:"#fff", role:"Explosive right-side attacker who cuts in and creates chances.", moveX:-0.15, moveZ:-0.11, moveDesc:"Cuts inside to shoot or play a killer pass to the striker.", context:"ATTACKING", contextColor:"#22c55e", zone:"Right Wing" },
+    ]
+  },
+  "4-4-2": {
+    label:"4-4-2",
+    desc:"Classic balanced shape. Two banks of four with twin strikers providing constant goal threat.",
+    players:[
+      { id:"GK",   label:"GK",  fullName:"Goalkeeper",        fx: 0.00, fz: 0.64, color:"#FFD700", textColor:"#000", role:"Commands the penalty area behind a compact defensive block.", moveX:0.00, moveZ:-0.07, moveDesc:"Rushes off the line to sweep up a through ball played in behind.", context:"DEFENDING", contextColor:"#ef4444", zone:"Goal Area" },
+      { id:"RB",   label:"RB",  fullName:"Right Back",        fx: 0.36, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Right defender who tracks the winger and supports midfield.", moveX:0.00, moveZ:-0.20, moveDesc:"Joins the midfield line to create an overload when attacking.", context:"ATTACKING", contextColor:"#22c55e", zone:"Right Flank" },
+      { id:"RCB",  label:"RCB", fullName:"Right Centre-Back", fx: 0.12, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Marks the opposing striker. Wins headers and clears crosses.", moveX:0.10, moveZ:-0.09, moveDesc:"Steps out to intercept a pass into the striker's feet.", context:"DEFENDING", contextColor:"#ef4444", zone:"Defensive Third" },
+      { id:"LCB",  label:"LCB", fullName:"Left Centre-Back",  fx:-0.12, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Defensive anchor. Covers the left side and supports the right CB.", moveX:-0.10, moveZ:-0.09, moveDesc:"Drops deeper to cover as the LB advances.", context:"DEFENDING", contextColor:"#ef4444", zone:"Defensive Third" },
+      { id:"LB",   label:"LB",  fullName:"Left Back",         fx:-0.36, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Left defender who provides width and blocks opposing wingers.", moveX:0.00, moveZ:-0.20, moveDesc:"Overlaps the left midfielder to deliver a low cross.", context:"ATTACKING", contextColor:"#22c55e", zone:"Left Flank" },
+      { id:"RM",   label:"RM",  fullName:"Right Midfielder",  fx: 0.32, fz:-0.02, color:"#8b5cf6", textColor:"#fff", role:"Right-side midfielder linking defence to attack, tracks back to defend.", moveX:0.00, moveZ:-0.22, moveDesc:"Makes a run beyond the right striker to receive on the right.", context:"ATTACKING", contextColor:"#22c55e", zone:"Right Midfield" },
+      { id:"RCM",  label:"CM",  fullName:"Right Centre Mid",  fx: 0.12, fz:-0.02, color:"#8b5cf6", textColor:"#fff", role:"Box-to-box midfielder on the right. Wins second balls and supports attacks.", moveX:0.10, moveZ:-0.19, moveDesc:"Bursts forward to arrive late into the box and shoot.", context:"ATTACKING", contextColor:"#22c55e", zone:"Central Midfield" },
+      { id:"LCM",  label:"CM",  fullName:"Left Centre Mid",   fx:-0.12, fz:-0.02, color:"#8b5cf6", textColor:"#fff", role:"Holds midfield shape, distributes play and presses high.", moveX:-0.10, moveZ: 0.13, moveDesc:"Drops deep to receive and recycle possession under pressure.", context:"DEFENDING", contextColor:"#ef4444", zone:"Central Midfield" },
+      { id:"LM",   label:"LM",  fullName:"Left Midfielder",   fx:-0.32, fz:-0.02, color:"#8b5cf6", textColor:"#fff", role:"Left-side midfielder providing width and delivering crosses.", moveX:-0.05, moveZ:-0.20, moveDesc:"Cuts inside from the left to play a through ball between the defenders.", context:"ATTACKING", contextColor:"#22c55e", zone:"Left Midfield" },
+      { id:"RS",   label:"ST",  fullName:"Right Striker",     fx: 0.12, fz:-0.44, color:"#ef4444", textColor:"#fff", role:"One of two strikers. Makes runs in behind and combines with left striker.", moveX:0.10, moveZ:-0.07, moveDesc:"Peels away to the right to create space for the left striker.", context:"ATTACKING", contextColor:"#22c55e", zone:"Penalty Area" },
+      { id:"LS",   label:"ST",  fullName:"Left Striker",      fx:-0.12, fz:-0.44, color:"#ef4444", textColor:"#fff", role:"Target striker who holds the ball up and brings others into play.", moveX:-0.05, moveZ:-0.09, moveDesc:"Holds up the ball, then turns and shoots when space opens.", context:"ATTACKING", contextColor:"#22c55e", zone:"Penalty Area" },
+    ]
+  },
+  "4-3-3": {
+    label:"4-3-3",
+    desc:"High-press attacking shape. Three forwards press constantly while midfield trio controls the game.",
+    players:[
+      { id:"GK",   label:"GK",  fullName:"Goalkeeper",         fx: 0.00, fz: 0.64, color:"#FFD700", textColor:"#000", role:"Sweeper-keeper integral to build-up play. Starts attacks with accurate distribution.", moveX:0.05, moveZ:-0.11, moveDesc:"Rushes wide to receive a back pass then switches play to the opposite flank.", context:"DEFENDING", contextColor:"#ef4444", zone:"Goal Area" },
+      { id:"RB",   label:"RB",  fullName:"Right Back",         fx: 0.36, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Inverted right back who tucks into midfield to create numerical superiority.", moveX:-0.13, moveZ:-0.22, moveDesc:"Tucks into central midfield to form a temporary diamond.", context:"ATTACKING", contextColor:"#22c55e", zone:"Right / Central" },
+      { id:"RCB",  label:"RCB", fullName:"Right Centre-Back",  fx: 0.12, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Ball-playing centre-back. Drives forward with the ball to break lines.", moveX:0.07, moveZ:-0.13, moveDesc:"Steps out from the back line to intercept a short pass.", context:"DEFENDING", contextColor:"#ef4444", zone:"Defensive Third" },
+      { id:"LCB",  label:"LCB", fullName:"Left Centre-Back",   fx:-0.12, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Left ball-playing CB. Covers space left by the advancing left back.", moveX:-0.07, moveZ:-0.13, moveDesc:"Sweeps behind to cover as the LB joins the attack.", context:"DEFENDING", contextColor:"#ef4444", zone:"Defensive Third" },
+      { id:"LB",   label:"LB",  fullName:"Left Back",          fx:-0.36, fz: 0.35, color:"#3b82f6", textColor:"#fff", role:"Attacking left back who pushes high to become a wide midfielder.", moveX:0.00, moveZ:-0.28, moveDesc:"Bombs forward to overlap the left winger and fire in a cross.", context:"ATTACKING", contextColor:"#22c55e", zone:"Left / Wide" },
+      { id:"DM",   label:"DM",  fullName:"Defensive Mid",      fx: 0.00, fz: 0.08, color:"#8b5cf6", textColor:"#fff", role:"Anchor. Sits deep, protects the back four and wins the ball back quickly.", moveX:0.00, moveZ: 0.11, moveDesc:"Drops between the centre-backs to form a temporary back three in build-up.", context:"DEFENDING", contextColor:"#ef4444", zone:"Holding / Deep" },
+      { id:"CM1",  label:"CM",  fullName:"Centre Mid (Right)", fx: 0.17, fz:-0.10, color:"#06b6d4", textColor:"#fff", role:"Box-to-box midfielder. Covers ground, supports attack and defends.", moveX:0.10, moveZ:-0.20, moveDesc:"Makes a late run into the box from deep to arrive unmarked and shoot.", context:"ATTACKING", contextColor:"#22c55e", zone:"Central Midfield" },
+      { id:"CM2",  label:"CM",  fullName:"Centre Mid (Left)",  fx:-0.17, fz:-0.10, color:"#06b6d4", textColor:"#fff", role:"Technical midfielder who keeps possession and unlocks defences.", moveX:-0.07, moveZ:-0.17, moveDesc:"Receives between the lines and plays a through ball to the left winger.", context:"ATTACKING", contextColor:"#22c55e", zone:"Central Midfield" },
+      { id:"LW",   label:"LW",  fullName:"Left Winger",        fx:-0.32, fz:-0.26, color:"#f97316", textColor:"#fff", role:"High-pressing left winger. Leads the press and cuts inside to shoot.", moveX:0.17, moveZ:-0.09, moveDesc:"Presses the right back into a mistake then drives inside to shoot.", context:"ATTACKING", contextColor:"#22c55e", zone:"Left Wing / Press" },
+      { id:"CF",   label:"CF",  fullName:"Centre Forward",     fx: 0.00, fz:-0.44, color:"#ef4444", textColor:"#fff", role:"False nine or target man. Drops deep to create space for runs.", moveX:0.00, moveZ:-0.05, moveDesc:"Drops short to receive and flicks it past the defender for the winger.", context:"ATTACKING", contextColor:"#22c55e", zone:"Central / Half-Space" },
+      { id:"RW",   label:"RW",  fullName:"Right Winger",       fx: 0.32, fz:-0.26, color:"#f97316", textColor:"#fff", role:"Right winger who stretches the pitch and delivers key crosses or cuts inside.", moveX:-0.17, moveZ:-0.09, moveDesc:"Beats the full-back and cuts in to curl a shot on goal.", context:"ATTACKING", contextColor:"#22c55e", zone:"Right Wing" },
+    ]
+  }
+};
+
+const FORMATION_KEYS = ["4-1-2-3","4-4-2","4-3-3"];
+
+const QUIZ = [
+  { q:"What is the name of the middle circle on a football field?", a:"Centre Circle", opts:["Penalty Spot","Centre Circle","Goal Area","Halfway Zone"] },
+  { q:"Which player protects the goalpost?", a:"Goalkeeper", opts:["Striker","Left Back","Goalkeeper","Winger"] },
+  { q:"How many players are on a team on the field?", a:"11", opts:["9","10","11","12"] },
+  { q:"What is the rectangular area in front of the goal called?", a:"Penalty Area", opts:["Goal Area","Centre Zone","Penalty Area","Corner Box"] },
+  { q:"Which line divides the field into two halves?", a:"Halfway Line", opts:["Touchline","Goal Line","Corner Line","Halfway Line"] },
+  { q:"In 4-1-2-3, what does the '1' represent?", a:"Defensive Midfielder", opts:["Striker","Right Back","Defensive Midfielder","Goalkeeper"] },
+  { q:"What does a winger primarily do?", a:"Attack from the wide flanks", opts:["Guard the goal","Attack from the wide flanks","Mark the goalkeeper","Take corners only"] },
+  { q:"What is the standard length of a FIFA football pitch?", a:"105 metres", opts:["90 metres","100 metres","105 metres","120 metres"] },
+  { q:"What is the name of the line around the field?", a:"Touchline", opts:["Sideline","Boundary","Touchline","Outline"] },
+  { q:"What technology is used in this project?", a:"Augmented Reality (AR)", opts:["Virtual Reality","Augmented Reality (AR)","Artificial Intelligence","3D Printing"] },
+];
+
+const INFO_SECTIONS = [
+  { title:"Field Markings", icon:"🟩", items:[
+    { name:"Centre Circle",  icon:"⭕", color:"#22c55e", desc:"Circular marking at the centre. Radius: 9.15 m. Kickoff takes place here at the start of each half and after a goal is scored." },
+    { name:"Halfway Line",   icon:"➖", color:"#3b82f6", desc:"Divides the pitch into two equal halves (52.5 m each side). Players must remain in their own half during a kickoff." },
+    { name:"Penalty Area",   icon:"📐", color:"#f97316", desc:"40.32 m wide × 16.5 m deep rectangle in front of each goal. A foul by a defender here awards a penalty kick." },
+    { name:"Goal Area",      icon:"🥅", color:"#8b5cf6", desc:"18.32 m wide × 5.5 m deep. Centered on the goal. All goal kicks must be taken from within this zone." },
+    { name:"Touchline",      icon:"📏", color:"#06b6d4", desc:"Long boundary lines (105 m). If the ball fully crosses a touchline, a throw-in is awarded to the opposing team." },
+    { name:"Goal Line",      icon:"🏁", color:"#FFD700", desc:"Short lines at each end (68 m wide). A goal is scored when the ball fully crosses this line between the posts." },
+    { name:"Penalty Spot",   icon:"🎯", color:"#ef4444", desc:"Marked spot exactly 11 m (12 yards) from the centre of goal. All penalty kicks are taken from here." },
+    { name:"Corner Arc",     icon:"🔄", color:"#ec4899", desc:"Quarter-circle arcs of 1 m radius in each corner. Corner kicks must be taken with the ball inside the arc." },
+  ]},
+  { title:"Dimensions", icon:"📐", items:[
+    { name:"Overall Length",  icon:"↔️", color:"#22c55e", desc:"105 metres long (min 100 m, max 110 m). All major FIFA/UEFA competitions use exactly 105 m." },
+    { name:"Overall Width",   icon:"↕️", color:"#3b82f6", desc:"68 metres wide (min 64 m, max 75 m). The 105 × 68 m standard is used in all top international competitions." },
+    { name:"Penalty Area",    icon:"📐", color:"#f97316", desc:"40.32 m wide × 16.5 m deep. Extends 16.5 m from each goalpost and 16.5 m forward from the goal line." },
+    { name:"Goal Area",       icon:"🥅", color:"#8b5cf6", desc:"18.32 m wide × 5.5 m deep. Centered on goal, extending 5.5 m from each post and 5.5 m forward." },
+    { name:"Centre Circle",   icon:"⭕", color:"#06b6d4", desc:"Radius 9.15 m (10 yards). All opposing players must be outside this circle during a kickoff." },
+    { name:"Goal Size",       icon:"🥅", color:"#FFD700", desc:"7.32 m wide (8 yards) × 2.44 m high (8 feet). Fixed dimensions for all official matches worldwide." },
+    { name:"Penalty Spot",    icon:"🎯", color:"#ef4444", desc:"11 m (12 yards) from the centre of the goal. The penalty arc outside the box has a 9.15 m radius from the spot." },
+    { name:"Corner Arc",      icon:"🔄", color:"#ec4899", desc:"1 metre radius. The ball must be fully inside the arc for a corner kick to be valid." },
+  ]},
+  { title:"Formations", icon:"🧩", items:[
+    { name:"4-1-2-3",         icon:"🟣", color:"#8b5cf6", desc:"4 defenders · 1 defensive mid · 2 attacking mids · 3 forwards. The DMF shields defence while the AMFs link play to three dynamic forwards." },
+    { name:"4-4-2",           icon:"🔵", color:"#3b82f6", desc:"4 defenders · 4 midfielders · 2 strikers. Classic balanced shape. Two banks of four are hard to break. Twin strikers provide constant goal threat." },
+    { name:"4-3-3",           icon:"🟠", color:"#f97316", desc:"4 defenders · 3 midfielders · 3 forwards. High-press attacking shape. Three forwards press aggressively; the midfield trio controls tempo and covers ground." },
+    { name:"Defensive Shape", icon:"🛡️", color:"#ef4444", desc:"All formations defend with shape compact and narrow. Full-backs tuck in, midfielders drop, and forwards press to deny opposition space and time." },
+    { name:"Attacking Shape", icon:"⚡", color:"#22c55e", desc:"When attacking, full-backs push wide or tuck in, midfielders advance, and forwards stretch the opposition to create width, depth and numerical advantage." },
+  ]},
+  { title:"Squad Rules", icon:"👥", items:[
+    { name:"Starting XI",        icon:"1️⃣1️⃣", color:"#22c55e", desc:"Exactly 11 players per team start. One must be a goalkeeper. A team cannot begin a match with fewer than 7 available players." },
+    { name:"Squad Registration", icon:"📋",    color:"#3b82f6", desc:"Up to 25 players can be registered for a competition. At least 8 must be home-grown (trained 3+ years domestically before age 21)." },
+    { name:"Bench / Substitutes",icon:"🪑",    color:"#f97316", desc:"Up to 9 named substitutes on the bench. Only officially named players are eligible to play in that match." },
+    { name:"Substitutions",      icon:"🔄",    color:"#8b5cf6", desc:"5 substitutions per team per match (FIFA rule since 2020). Teams get 3 windows plus half-time to make changes." },
+    { name:"Minimum Players",    icon:"⚠️",    color:"#ef4444", desc:"If a team drops below 7 players through red cards or injuries with no subs remaining, the referee abandons the match." },
+  ]},
+  { title:"Player Types", icon:"🏃", items:[
+    { name:"Goalkeeper (GK)",       icon:"🧤", color:"#FFD700", desc:"Only player allowed to handle the ball (in the penalty area). Wears different kit. Stops goals, organises defenders, starts attacks." },
+    { name:"Centre-Back (CB)",      icon:"🛡️", color:"#3b82f6", desc:"Central defenders marking opposing strikers, winning aerial duels, blocking shots and clearing crosses. Usually the tallest outfield players." },
+    { name:"Full-Back (RB/LB)",     icon:"🔵", color:"#60a5fa", desc:"Wide defenders covering the flanks. Modern full-backs push forward to support attacks, deliver crosses, and create overloads on the wings." },
+    { name:"Def. Midfielder (DMF)", icon:"⚙️", color:"#8b5cf6", desc:"Screens the defence, wins the ball and recycles possession simply. Positioned just ahead of the back four as a shield." },
+    { name:"Att. Midfielder (AMF)", icon:"🔁", color:"#06b6d4", desc:"Playmakers between midfield and attack. Create chances, drive forward, arrive late into the box using technical skill and vision." },
+    { name:"Winger (LW/RW)",        icon:"⚡", color:"#f97316", desc:"Wide attackers who stretch defences. Can deliver crosses or cut inside to shoot. Speed and dribbling are key attributes." },
+    { name:"Striker (ST/CF)",       icon:"🎯", color:"#ef4444", desc:"Primary goal scorer. Leads the attacking line, makes runs in behind, holds up the ball and finishes chances. Clinical finishing is their most valuable skill." },
+  ]},
+];
+
+// all players indexed by id across all formations
+const ALL_PLAYERS_BY_ID = {};
+Object.values(FORMATIONS).forEach(f => f.players.forEach(p => { if(!ALL_PLAYERS_BY_ID[p.id]) ALL_PLAYERS_BY_ID[p.id]=p; }));
+
+// ═══════════════════════════════════════════════════════════════
+// 3D PROJECTION
+// ═══════════════════════════════════════════════════════════════
+function project3D(x, y, z, rotX, rotY, scale, cx, cy) {
+  const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+  const x1 = x * cosY + z * sinY;
+  const z1 = -x * sinY + z * cosY;
+  const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+  const y2 = y * cosX - z1 * sinX;
+  const z2 = y * sinX + z1 * cosX;
+  const fov = 2.4;
+  const d = fov / (fov + z2 + 1.5);
+  return { sx: cx + x1 * scale * d, sy: cy + y2 * scale * d, depth: z2, sc: d };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DRAW PITCH
+// ═══════════════════════════════════════════════════════════════
+function drawPitch(canvas, rotX, rotY, zoom) {
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H * 0.5;
+  const scale = Math.min(W * 0.85, H * 0.72) * zoom;
+
+  const fw = 0.44;
+  const fh = fw * (105/68);
+
+  const p  = (x, z)    => project3D(x, 0,  z, rotX, rotY, scale, cx, cy);
+  const p3 = (x, y, z) => project3D(x, y,  z, rotX, rotY, scale, cx, cy);
+
+  function poly(pts, fill, stroke, lw) {
+    lw = lw||2;
+    ctx.beginPath(); ctx.moveTo(pts[0].sx, pts[0].sy);
+    for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].sx,pts[i].sy);
+    ctx.closePath();
+    if (fill)  { ctx.fillStyle=fill; ctx.fill(); }
+    if (stroke){ ctx.strokeStyle=stroke; ctx.lineWidth=lw; ctx.stroke(); }
+  }
+  function ln(a, b, color, lw) {
+    color = color||"rgba(255,255,255,0.82)"; lw = lw||2;
+    ctx.beginPath(); ctx.moveTo(a.sx,a.sy); ctx.lineTo(b.sx,b.sy);
+    ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.stroke();
+  }
+  function arc2D(cx3, cz3, rx, rz, sa, ea, color, lw) {
+    lw = lw||2;
+    const steps=72; ctx.beginPath();
+    for (let i=0;i<=steps;i++) {
+      const a = sa + (i/steps)*(ea-sa);
+      const pt = p(cx3 + Math.cos(a)*rx, cz3 + Math.sin(a)*rz);
+      if(i===0) ctx.moveTo(pt.sx,pt.sy); else ctx.lineTo(pt.sx,pt.sy);
+    }
+    ctx.strokeStyle=color; ctx.lineWidth=lw; ctx.stroke();
+  }
+
+  // Grass stripes
+  const stripes = 14;
+  for (let i=0;i<stripes;i++) {
+    const z0 = -fh + (i/stripes)*fh*2;
+    const z1 = -fh + ((i+1)/stripes)*fh*2;
+    poly([p(-fw,z0),p(fw,z0),p(fw,z1),p(-fw,z1)], i%2===0?"#15803d":"#166534", null);
+  }
+
+  // Pitch border
+  poly([p(-fw,-fh),p(fw,-fh),p(fw,fh),p(-fw,fh)], null, "rgba(255,255,255,0.92)", 2.5);
+
+  // Halfway line
+  ln(p(-fw,0), p(fw,0), "rgba(255,255,255,0.82)", 2);
+
+  // Centre circle
+  const ccRx = fw * (9.15/34);
+  const ccRz = fh * (9.15/52.5);
+  arc2D(0, 0, ccRx, ccRz, 0, Math.PI*2, "rgba(255,255,255,0.82)", 2);
+  const cs = p(0,0);
+  ctx.beginPath(); ctx.arc(cs.sx,cs.sy,4,0,Math.PI*2);
+  ctx.fillStyle="rgba(255,255,255,0.9)"; ctx.fill();
+
+  // Penalty & goal boxes
+  const paw = fw * (20.16/34);
+  const pad = fh * (16.5/52.5);
+  const gaw = fw * (9.16/34);
+  const gad = fh * (5.5/52.5);
+
+  const boxes = [
+    { goalZ: +fh, innerZ: +(fh - pad), goalInnerZ: +(fh - gad), label:"bot" },
+    { goalZ: -fh, innerZ: -(fh - pad), goalInnerZ: -(fh - gad), label:"top" },
+  ];
+
+  boxes.forEach(function(box) {
+    const goalZ = box.goalZ, innerZ = box.innerZ, goalInnerZ = box.goalInnerZ, label = box.label;
+
+    poly([p(-paw,goalZ),p(paw,goalZ),p(paw,innerZ),p(-paw,innerZ)], null, "rgba(255,255,255,0.82)", 2);
+    poly([p(-gaw,goalZ),p(gaw,goalZ),p(gaw,goalInnerZ),p(-gaw,goalInnerZ)], null, "rgba(255,255,255,0.82)", 1.5);
+
+    const sign  = goalZ > 0 ? +1 : -1;
+    const spotZ = sign * (fh - fh*(11/52.5));
+    const sp = p(0, spotZ);
+    ctx.beginPath(); ctx.arc(sp.sx,sp.sy,3,0,Math.PI*2);
+    ctx.fillStyle="rgba(255,255,255,0.9)"; ctx.fill();
+
+    // Penalty arc — clipped to only outside the box (the D)
+    const arcRx = fw * (9.15/34);
+    const arcRz = fh * (9.15/52.5);
+    const sinVal = (innerZ - spotZ) / arcRz;
+    const asinV  = Math.asin(Math.max(-1, Math.min(1, sinVal)));
+    if (label === "bot") {
+      arc2D(0, spotZ, arcRx, arcRz, Math.PI - asinV, 2*Math.PI + asinV, "rgba(255,255,255,0.65)", 1.5);
+    } else {
+      arc2D(0, spotZ, arcRx, arcRz, asinV, Math.PI - asinV, "rgba(255,255,255,0.65)", 1.5);
+    }
+  });
+
+  // Goals
+  const gw = fw * (3.66/34);
+  const gh = 0.048;
+  const gd = fh * (2.44/52.5);
+  [{zEdge:+fh,dir:+1},{zEdge:-fh,dir:-1}].forEach(function(g) {
+    poly([p3(-gw,0,g.zEdge),p3(gw,0,g.zEdge),p3(gw,-gh,g.zEdge),p3(-gw,-gh,g.zEdge)], "rgba(255,255,255,0.07)","rgba(255,255,255,0.92)",2.5);
+    poly([p3(-gw,0,g.zEdge),p3(-gw,0,g.zEdge+g.dir*gd),p3(-gw,-gh,g.zEdge+g.dir*gd),p3(-gw,-gh,g.zEdge)], "rgba(255,255,255,0.03)","rgba(255,255,255,0.55)",1.5);
+    poly([p3(gw,0,g.zEdge),p3(gw,0,g.zEdge+g.dir*gd),p3(gw,-gh,g.zEdge+g.dir*gd),p3(gw,-gh,g.zEdge)], "rgba(255,255,255,0.03)","rgba(255,255,255,0.55)",1.5);
+  });
+
+  // Corner arcs
+  const crx = fw*(1/34), crz = fh*(1/52.5);
+  [[-fw,-fh,0,Math.PI/2],[fw,-fh,Math.PI/2,Math.PI],[fw,fh,Math.PI,1.5*Math.PI],[-fw,fh,1.5*Math.PI,2*Math.PI]].forEach(function(c) {
+    arc2D(c[0],c[1],crx,crz,c[2],c[3],"rgba(255,255,255,0.65)",1.5);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════
+let rotX = 0.72, rotY = 0.12;
+let zoomVal = 1.0;
+let formationKey = "4-1-2-3";
+let currentTab = 0;
+let fullscreen = false;
+let selected = null;
+let animating = null;
+let moveOffset = {}; // id → {x,z}
+let dispPos = {};    // id → {x,z,op}
+let formAnimId = null;
+let moveAnimId = null;
+let drag = null;
+let pinch = null;
+let infoSec = 0;
+let openAccordion = null;
+let quizIdx = 0, quizAns = null, score = 0, quizDone = false;
+
+// ═══════════════════════════════════════════════════════════════
+// INIT DISPLAY POSITIONS
+// ═══════════════════════════════════════════════════════════════
+function initDispPos() {
+  dispPos = {};
+  FORMATIONS["4-1-2-3"].players.forEach(p => { dispPos[p.id] = { x:p.fx, z:p.fz, op:1 }; });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// CANVAS & PITCH
+// ═══════════════════════════════════════════════════════════════
+const canvas = document.getElementById("pitch-canvas");
+const canvasWrap = document.getElementById("canvas-wrap");
+
+function resizeCanvas() {
+  const w = canvasWrap.clientWidth;
+  const h = fullscreen ? window.innerHeight - 48 : Math.round(w * 1.10);
+  canvas.width = w; canvas.height = h;
+  canvas.style.height = h + "px";
+  drawPitch(canvas, rotX, rotY, zoomVal);
+  renderPlayerDots();
+}
+
+function redraw() {
+  drawPitch(canvas, rotX, rotY, zoomVal);
+  renderPlayerDots();
+  document.getElementById("zoom-label").textContent = Math.round(zoomVal*100)+"%";
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PLAYER PROJECTION
+// ═══════════════════════════════════════════════════════════════
+function projPlayer(fx, fz) {
+  const scale = Math.min(canvas.width*0.85, canvas.height*0.72) * zoomVal;
+  const raw = project3D(fx, 0, fz, rotX, rotY, scale, canvas.width/2, canvas.height*0.5);
+  return { sx: raw.sx, sy: raw.sy, sc: raw.sc };
+}
+
+// ═══════════════════════════════════════════════════════════════
+// RENDER PLAYER DOTS
+// ═══════════════════════════════════════════════════════════════
+function renderPlayerDots() {
+  const dotsEl = document.getElementById("player-dots");
+  const players = FORMATIONS[formationKey].players;
+
+  // Build a lookup for current formation
+  const byId = {};
+  players.forEach(p => byId[p.id] = p);
+
+  // Remove old dots
+  dotsEl.innerHTML = "";
+
+  Object.entries(dispPos).forEach(([id, dp]) => {
+    if (dp.op < 0.01) return;
+    const mo = moveOffset[id] || { x:0, z:0 };
+    const proj = projPlayer(dp.x + mo.x, dp.z + mo.z);
+    // Use current formation player data if available, else fall back to any formation
+    const pData = byId[id] || ALL_PLAYERS_BY_ID[id];
+    if (!pData) return;
+
+    const isSel = selected && selected.id === id;
+    const sz = Math.max(24, Math.round(28 * proj.sc * 2.2));
+
+    const dot = document.createElement("div");
+    dot.className = "player-dot";
+    dot.style.cssText = [
+      `left:${proj.sx}px`, `top:${proj.sy}px`,
+      `transform:translate(-50%,-50%)`,
+      `width:${sz}px`, `height:${sz}px`,
+      `background:radial-gradient(circle at 35% 30%,${pData.color}ff,${pData.color}99)`,
+      `border:${isSel?3:2}px solid ${isSel?"#fff":pData.color}`,
+      `font-size:${Math.max(5,sz*0.27)}px`,
+      `color:${pData.textColor}`,
+      `box-shadow:${isSel?`0 0 0 3px ${pData.color}55,0 0 14px ${pData.color}bb`:"0 2px 8px rgba(0,0,0,0.75)"}`,
+      `opacity:${dp.op}`,
+      `z-index:${isSel?20:10}`
+    ].join(";");
+    dot.textContent = pData.label;
+    dot.addEventListener("click", function(e) {
+      e.stopPropagation();
+      const p = players.find(x => x.id === id);
+      if (p) triggerPlayer(p);
+    });
+    dotsEl.appendChild(dot);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FORMATION ANIMATION
+// ═══════════════════════════════════════════════════════════════
+function animateToFormation(key) {
+  cancelAnimationFrame(formAnimId);
+  selected = null; moveOffset = {}; animating = null;
+  updatePlayerInfo();
+
+  const newPlayers = FORMATIONS[key].players;
+  const newById = {};
+  newPlayers.forEach(p => { newById[p.id] = { x:p.fx, z:p.fz }; });
+
+  const allIds = new Set([...Object.keys(dispPos), ...Object.keys(newById)]);
+  const startSnap = {};
+  allIds.forEach(id => {
+    const cur = dispPos[id];
+    startSnap[id] = cur ? { ...cur } : { x:0, z:0, op:0 };
+    if (startSnap[id].op == null) startSnap[id].op = 0;
+  });
+
+  const duration = 600;
+  const startTime = performance.now();
+  function ease(t) { return t<0.5 ? 2*t*t : -1+(4-2*t)*t; }
+
+  function step(now) {
+    const raw = Math.min(1, (now - startTime) / duration);
+    const t = ease(raw);
+    allIds.forEach(id => {
+      const from = startSnap[id];
+      const to = newById[id];
+      if (to) {
+        dispPos[id] = { x: from.x + (to.x-from.x)*t, z: from.z + (to.z-from.z)*t, op: Math.min(1,(from.op||0)+t*2) };
+      } else {
+        dispPos[id] = { x: from.x*(1-t), z: from.z*(1-t), op: Math.max(0,(from.op||1)-t*2) };
+      }
+    });
+    renderPlayerDots();
+    if (raw < 1) formAnimId = requestAnimationFrame(step);
+  }
+  formAnimId = requestAnimationFrame(step);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PLAYER TRIGGER / MOVE ANIMATION
+// ═══════════════════════════════════════════════════════════════
+function triggerPlayer(p) {
+  if (animating === p.id) { animating=null; moveOffset={}; selected=p; updatePlayerInfo(); renderPlayerDots(); return; }
+  cancelAnimationFrame(moveAnimId);
+  selected = p; animating = p.id;
+  updatePlayerInfo();
+
+  let t = 0;
+  function go() {
+    t = Math.min(1, t+0.042);
+    const e = t<0.5 ? 4*t**3 : 1-(-2*t+2)**3/2;
+    moveOffset = { [p.id]: { x:p.moveX*e, z:p.moveZ*e } };
+    renderPlayerDots();
+    if (t < 1) { moveAnimId = requestAnimationFrame(go); }
+    else {
+      setTimeout(function() {
+        let t2 = 1;
+        function back() {
+          t2 = Math.max(0, t2-0.032);
+          const e2 = t2<0.5 ? 4*t2**3 : 1-(-2*t2+2)**3/2;
+          moveOffset = { [p.id]: { x:p.moveX*e2, z:p.moveZ*e2 } };
+          renderPlayerDots();
+          if (t2>0) moveAnimId = requestAnimationFrame(back);
+          else { moveOffset={}; animating=null; renderPlayerDots(); }
+        }
+        moveAnimId = requestAnimationFrame(back);
+      }, 900);
+    }
+  }
+  moveAnimId = requestAnimationFrame(go);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// HIT TEST
+// ═══════════════════════════════════════════════════════════════
+function hitTest(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const mx = clientX - rect.left, my = clientY - rect.top;
+  const players = FORMATIONS[formationKey].players;
+  let best=null, bestD=40;
+  players.forEach(p => {
+    const dp = dispPos[p.id]; if (!dp || dp.op < 0.5) return;
+    const mo = moveOffset[p.id]||{x:0,z:0};
+    const proj = projPlayer(dp.x+mo.x, dp.z+mo.z);
+    const d = Math.hypot(proj.sx-mx, proj.sy-my);
+    if (d < bestD) { bestD=d; best=p; }
+  });
+  return best;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PLAYER INFO PANEL
+// ═══════════════════════════════════════════════════════════════
+function updatePlayerInfo() {
+  const info = document.getElementById("player-info");
+  const empty = document.getElementById("player-empty");
+  const detail = document.getElementById("player-detail");
+  if (!selected) {
+    info.classList.remove("has-player");
+    empty.style.display="flex"; detail.style.display="none";
+    return;
+  }
+  info.classList.add("has-player");
+  empty.style.display="none"; detail.style.display="block";
+  const badge = document.getElementById("pd-badge");
+  badge.style.background = selected.color;
+  badge.style.color = selected.textColor;
+  badge.textContent = selected.label;
+  document.getElementById("pd-name").textContent = selected.fullName;
+  document.getElementById("pd-zone").textContent = "Zone: " + selected.zone;
+  const ctx2 = document.getElementById("pd-context");
+  ctx2.textContent = selected.context;
+  ctx2.style.background = selected.contextColor+"22";
+  ctx2.style.border = "1px solid "+selected.contextColor+"44";
+  ctx2.style.color = selected.contextColor;
+  document.getElementById("pd-role").textContent = selected.role;
+  document.getElementById("pd-move-label").style.color = selected.contextColor;
+  document.getElementById("pd-move-text").textContent = selected.moveDesc;
+}
+
+// ═══════════════════════════════════════════════════════════════
+// DRAG / ZOOM
+// ═══════════════════════════════════════════════════════════════
+canvas.addEventListener("mousedown", function(e) {
+  drag = { sx:e.clientX, sy:e.clientY, bx:rotX, by:rotY };
+});
+document.addEventListener("mousemove", function(e) {
+  if (!drag) return; e.preventDefault();
+  rotX = Math.max(-1.55, Math.min(1.55, drag.bx + (e.clientY-drag.sy)*0.011));
+  rotY = drag.by + (e.clientX-drag.sx)*0.011;
+  redraw();
+});
+document.addEventListener("mouseup", function() { drag=null; });
+canvas.addEventListener("click", function(e) {
+  const h = hitTest(e.clientX, e.clientY); if (h) triggerPlayer(h);
+});
+canvas.addEventListener("wheel", function(e) {
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.08 : 0.93;
+  zoomVal = Math.max(0.5, Math.min(3.0, zoomVal*factor));
+  redraw();
+}, {passive:false});
+
+canvas.addEventListener("touchstart", function(e) {
+  if (e.touches.length === 2) {
+    pinch = { dist: Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY), z:zoomVal };
+    return;
+  }
+  // check player hit first
+  const t0 = e.touches[0];
+  const h = hitTest(t0.clientX, t0.clientY);
+  if (h) return; // let touchend handle it
+  drag = { sx:t0.clientX, sy:t0.clientY, bx:rotX, by:rotY };
+}, {passive:true});
+
+canvas.addEventListener("touchmove", function(e) {
+  if (e.touches.length === 2 && pinch) {
+    e.preventDefault();
+    const dist = Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+    zoomVal = Math.max(0.5, Math.min(3.0, pinch.z*(dist/pinch.dist)));
+    redraw(); return;
+  }
+  if (!drag) return; e.preventDefault();
+  const t0 = e.touches[0];
+  rotX = Math.max(-1.55, Math.min(1.55, drag.bx + (t0.clientY-drag.sy)*0.011));
+  rotY = drag.by + (t0.clientX-drag.sx)*0.011;
+  redraw();
+}, {passive:false});
+
+canvas.addEventListener("touchend", function(e) {
+  if (e.touches.length < 2) pinch = null;
+  drag = null;
+  const t0 = e.changedTouches[0];
+  const h = hitTest(t0.clientX, t0.clientY);
+  if (h) { e.preventDefault(); triggerPlayer(h); }
+}, {passive:false});
+
+// ═══════════════════════════════════════════════════════════════
+// FULLSCREEN & ZOOM RESET
+// ═══════════════════════════════════════════════════════════════
+document.getElementById("btn-fullscreen").addEventListener("click", function() {
+  fullscreen = !fullscreen;
+  this.textContent = fullscreen ? "⤡" : "⤢";
+  document.getElementById("header").classList.toggle("hidden", fullscreen);
+  // hide non-canvas elements in pitch view
+  ["pitch-hint","formation-btns","form-desc","player-info","legend"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = fullscreen ? "none" : "";
+  });
+  resizeCanvas();
+});
+document.getElementById("btn-zoom-reset").addEventListener("click", function() {
+  zoomVal = 1; redraw();
+});
+
+// ═══════════════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════════════
+document.querySelectorAll(".tab-btn").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    const newTab = parseInt(this.dataset.tab);
+    if (newTab === currentTab) return;
+    switchTab(newTab);
+  });
+});
+
+function switchTab(newTab) {
+  const oldView = document.getElementById("view-"+currentTab);
+  const newView = document.getElementById("view-"+newTab);
+  oldView.style.opacity="0"; oldView.style.transform="translateX("+(newTab>currentTab?-50:50)+"px)";
+  setTimeout(function() {
+    oldView.classList.add("hidden"); oldView.style.opacity=""; oldView.style.transform="";
+    newView.classList.remove("hidden");
+    newView.style.opacity="0"; newView.style.transform="translateX("+(newTab>currentTab?50:-50)+"px)";
+    requestAnimationFrame(function() {
+      newView.style.opacity="1"; newView.style.transform="translateX(0)";
+    });
+    currentTab = newTab;
+    document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", parseInt(b.dataset.tab)===newTab));
+    if (newTab===0) { setTimeout(resizeCanvas,10); }
+  }, 280);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// FORMATION BUTTONS
+// ═══════════════════════════════════════════════════════════════
+document.querySelectorAll(".form-btn").forEach(function(btn) {
+  btn.addEventListener("click", function() {
+    const key = this.dataset.fk;
+    if (key === formationKey) return;
+    formationKey = key;
+    document.querySelectorAll(".form-btn").forEach(b => b.classList.toggle("active", b.dataset.fk===key));
+    document.getElementById("form-desc").textContent = FORMATIONS[key].desc;
+    animateToFormation(key);
+  });
+});
+
+// ═══════════════════════════════════════════════════════════════
+// INFO SECTION
+// ═══════════════════════════════════════════════════════════════
+function buildInfoSecBtns() {
+  const wrap = document.getElementById("info-sec-btns");
+  INFO_SECTIONS.forEach(function(s, i) {
+    const btn = document.createElement("button");
+    btn.className = "info-sec-btn" + (i===0?" active":"");
+    btn.textContent = s.icon+" "+s.title;
+    btn.addEventListener("click", function() { switchInfoSec(i); });
+    wrap.appendChild(btn);
+  });
+}
+
+function switchInfoSec(newSec) {
+  if (newSec === infoSec) return;
+  openAccordion = null;
+  const content = document.getElementById("info-content");
+  content.style.opacity="0"; content.style.transform="translateX("+(newSec>infoSec?40:-40)+"px)";
+  setTimeout(function() {
+    infoSec = newSec;
+    renderInfoContent();
+    content.style.transition="none"; content.style.opacity="0"; content.style.transform="translateX("+(newSec>infoSec?40:-40)+"px)";
+    document.querySelectorAll(".info-sec-btn").forEach((b,i) => b.classList.toggle("active", i===newSec));
+    requestAnimationFrame(function() {
+      content.style.transition="transform 0.26s ease,opacity 0.26s ease";
+      content.style.opacity="1"; content.style.transform="translateX(0)";
+    });
+  }, 260);
+}
+
+function renderInfoContent() {
+  const content = document.getElementById("info-content");
+  const sec = INFO_SECTIONS[infoSec];
+  content.innerHTML = "<h2>"+sec.icon+" "+sec.title+"</h2>";
+  sec.items.forEach(function(item, i) {
+    const div = document.createElement("div");
+    div.className = "accordion" + (openAccordion===i?" open":"");
+    div.style.setProperty("--acc-color", item.color);
+    div.innerHTML = `
+      <button class="accordion-btn">
+        <span class="accordion-icon">${item.icon}</span>
+        <span class="accordion-name">${item.name}</span>
+        <span class="accordion-arrow">▾</span>
+      </button>
+      <div class="accordion-body">
+        <div class="accordion-desc">${item.desc}</div>
+      </div>`;
+    div.querySelector(".accordion-btn").addEventListener("click", function() {
+      const wasOpen = openAccordion === i;
+      openAccordion = wasOpen ? null : i;
+      renderInfoContent();
+    });
+    content.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+// QUIZ
+// ═══════════════════════════════════════════════════════════════
+function renderQuiz() {
+  if (quizDone) {
+    document.getElementById("quiz-top").style.display="none";
+    document.getElementById("quiz-progress-wrap").style.display="none";
+    document.getElementById("quiz-question").style.display="none";
+    document.getElementById("quiz-opts").style.display="none";
+    const done = document.getElementById("quiz-done");
+    done.style.display="flex";
+    document.getElementById("quiz-done-emoji").textContent = score>=7?"🏆":score>=5?"⭐":"📚";
+    document.getElementById("quiz-done-score").textContent = score+" / "+QUIZ.length;
+    document.getElementById("quiz-done-msg").textContent = score>=7?"Excellent! You've mastered football field concepts.":score>=5?"Good effort! Review the Info tab and try again.":"Keep studying! Go through the Field and Info tabs first.";
+    const badge = document.getElementById("quiz-done-badge");
+    badge.textContent = score>=7?"✓ OBJECTIVE ACHIEVED (70%+)":"✗ BELOW 70% BENCHMARK";
+    badge.style.background = score>=7?"rgba(34,197,94,0.14)":"rgba(239,68,68,0.14)";
+    badge.style.border = "1px solid "+(score>=7?"#22c55e":"#ef4444");
+    badge.style.color = score>=7?"#22c55e":"#ef4444";
+    return;
+  }
+  document.getElementById("quiz-done").style.display="none";
+  document.getElementById("quiz-top").style.display="";
+  document.getElementById("quiz-progress-wrap").style.display="";
+  document.getElementById("quiz-question").style.display="";
+  document.getElementById("quiz-opts").style.display="";
+
+  const q = QUIZ[quizIdx];
+  document.getElementById("quiz-counter").textContent = "Question "+(quizIdx+1)+" of "+QUIZ.length;
+  document.getElementById("quiz-score").textContent = "Score: "+score;
+  document.getElementById("quiz-progress-bar").style.width = ((quizIdx/QUIZ.length)*100)+"%";
+  document.getElementById("quiz-question").textContent = q.q;
+
+  const optsEl = document.getElementById("quiz-opts");
+  optsEl.innerHTML = "";
+  q.opts.forEach(function(opt) {
+    const btn = document.createElement("button");
+    btn.className = "quiz-opt";
+    const isCorrect = opt === q.a;
+    const isSelected = quizAns === opt;
+    if (quizAns !== null) {
+      if (isCorrect) btn.classList.add("correct");
+      else if (isSelected) btn.classList.add("wrong");
+    }
+    btn.innerHTML = opt + (quizAns!==null && isCorrect?"<span>✓</span>":"") + (quizAns!==null && isSelected && !isCorrect?"<span>✗</span>":"");
+    btn.style.cursor = quizAns ? "default" : "pointer";
+    btn.addEventListener("click", function() { answerQuiz(opt); });
+    optsEl.appendChild(btn);
+  });
+}
+
+function answerQuiz(opt) {
+  if (quizAns !== null) return;
+  quizAns = opt;
+  if (opt === QUIZ[quizIdx].a) score++;
+  renderQuiz();
+  setTimeout(function() {
+    if (quizIdx+1 >= QUIZ.length) { quizDone=true; }
+    else { quizIdx++; quizAns=null; }
+    renderQuiz();
+  }, 1100);
+}
+
+document.getElementById("btn-retake").addEventListener("click", function() {
+  quizIdx=0; quizAns=null; score=0; quizDone=false;
+  renderQuiz();
+});
+
+// ═══════════════════════════════════════════════════════════════
+// INTRO
+// ═══════════════════════════════════════════════════════════════
+document.getElementById("btn-enter").addEventListener("click", function() {
+  document.getElementById("intro").style.display="none";
+  resizeCanvas();
+});
+
+// ═══════════════════════════════════════════════════════════════
+// RESIZE OBSERVER
+// ═══════════════════════════════════════════════════════════════
+const ro = new ResizeObserver(function() { resizeCanvas(); });
+ro.observe(canvasWrap);
+window.addEventListener("resize", resizeCanvas);
+
+// ═══════════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════════
+initDispPos();
+document.getElementById("form-desc").textContent = FORMATIONS[formationKey].desc;
+buildInfoSecBtns();
+renderInfoContent();
+renderQuiz();
+resizeCanvas();
+</script>
+</body>
+</html>
